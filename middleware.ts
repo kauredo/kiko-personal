@@ -17,6 +17,26 @@ const AI_REFERER_RE =
 const BOT_UA_RE =
   /bot|crawl|spider|slurp|gptbot|claudebot|ccbot|facebookexternalhit|embedly|preview|lighthouse|headless|monitor|pingdom|uptime|curl|wget|python|httpx|aiohttp|go-http-client|node-fetch|undici|axios|okhttp|java\/|libwww|httpclient|postman|insomnia/i;
 
+// AI assistants fetching a page for a user, or indexing it for AI search.
+// Checked before BOT_UA_RE, which would drop them. Mirrors analytics-hub
+// convex/lib/aiFetchers.ts: keep the names and order in sync.
+const AI_FETCHER_UA: Array<[RegExp, string]> = [
+  [/ChatGPT-User\//i, "chatgpt-user"],
+  [/OAI-SearchBot\//i, "oai-searchbot"],
+  [/Perplexity-User\//i, "perplexity-user"],
+  [/PerplexityBot\//i, "perplexitybot"],
+  [/Claude-User/i, "claude-user"],
+  [/Claude-SearchBot/i, "claude-searchbot"],
+  [/MistralAI-User\//i, "mistralai-user"],
+  [/DuckAssistBot\//i, "duckassistbot"],
+  [/Google-Agent/i, "google-agent"],
+  [/Google-GeminiNotebook/i, "google-gemininotebook"],
+];
+function aiFetcher(ua: string): string | undefined {
+  for (const [re, name] of AI_FETCHER_UA) if (re.test(ua)) return name;
+  return undefined;
+}
+
 // The SPA answers every path with 200, so beacon only the routes the app has
 // (/ and /admin/*). Any other path would add a row in analytics-hub.
 function isRealPagePath(path: string): boolean {
@@ -34,7 +54,8 @@ export default function middleware(request: Request, context: RequestContext) {
   const secret = process.env.AI_BEACON_SECRET;
   if (url && secret) {
     const ua = request.headers.get("user-agent") ?? "";
-    if (ua && !BOT_UA_RE.test(ua)) {
+    const fetcher = aiFetcher(ua);
+    if (fetcher || (ua && !BOT_UA_RE.test(ua))) {
       const u = new URL(request.url);
       let referer: string | undefined;
       const ref = request.headers.get("referer");
@@ -51,7 +72,11 @@ export default function middleware(request: Request, context: RequestContext) {
           fetch(url, {
             method: "POST",
             headers: { "content-type": "application/json", "x-beacon-secret": secret },
-            body: JSON.stringify({ domain: u.hostname, path: u.pathname, referer }),
+            body: JSON.stringify({
+              domain: u.hostname,
+              path: u.pathname,
+              ...(fetcher ? { fetcher } : { referer }),
+            }),
           }).catch(() => {}),
         );
       }
