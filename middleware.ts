@@ -15,7 +15,7 @@ const AI_REFERER_RE =
 
 // Skip crawlers/bots so the page-hit count reflects real visits.
 const BOT_UA_RE =
-  /bot|crawl|spider|slurp|gptbot|claudebot|ccbot|facebookexternalhit|embedly|preview|lighthouse|headless|monitor|pingdom|uptime/i;
+  /bot|crawl|spider|slurp|gptbot|claudebot|ccbot|facebookexternalhit|embedly|preview|lighthouse|headless|monitor|pingdom|uptime|curl|wget|python|httpx|aiohttp|go-http-client|node-fetch|undici|axios|okhttp|java\/|libwww|httpclient|postman|insomnia/i;
 
 // The SPA answers every path with 200, so beacon only the routes the app has
 // (/ and /admin/*). Any other path would add a row in analytics-hub.
@@ -34,7 +34,7 @@ export default function middleware(request: Request, context: RequestContext) {
   const secret = process.env.AI_BEACON_SECRET;
   if (url && secret) {
     const ua = request.headers.get("user-agent") ?? "";
-    if (!BOT_UA_RE.test(ua)) {
+    if (ua && !BOT_UA_RE.test(ua)) {
       const u = new URL(request.url);
       let referer: string | undefined;
       const ref = request.headers.get("referer");
